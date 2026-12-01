@@ -28,6 +28,10 @@ const categorySchema = new Schema(
     parent: { type: Schema.Types.ObjectId, ref: 'Category', default: null },
     sortOrder: { type: Number, default: 0 },
     isActive: { type: Boolean, default: true },
+    // Copied from CJ Dropshipping (lib/cj-import.js): CJ's id for this category, and for its lowest level how far the
+    // import has got (next page to read, products imported, and whether CJ has no more).
+    cjId: { type: String },
+    cjImport: { type: new Schema({ page: { type: Number, default: 1 }, imported: { type: Number, default: 0 }, done: { type: Boolean, default: false } }, { _id: false }) },
   },
   { timestamps: true, versionKey: false },
 );
@@ -35,6 +39,7 @@ const categorySchema = new Schema(
 // Navigation / filter lists: active categories in display order.
 categorySchema.index({ isActive: 1, sortOrder: 1, name: 1 });
 categorySchema.index({ parent: 1, slug: 1 }, { unique: true }); // one slug per level of the tree; also lists children
+categorySchema.index({ cjId: 1 }, { unique: true, partialFilterExpression: { cjId: { $exists: true } } }); // CJ categories, copied once
 
 categorySchema.pre('validate', function ensureSlug() {
   if (!this.slug && this.name) this.slug = slugify(this.name);

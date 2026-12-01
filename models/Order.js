@@ -16,6 +16,9 @@ const orderItemSchema = new Schema(
     coverImage: { type: String },
     price: { type: Number, required: true, min: 0 }, // cents
     quantity: { type: Number, default: 1, min: 1 },
+    dropship: { type: Boolean }, // a product CJ Dropshipping ships to the buyer (no download)
+    // Dropship products (CJ): the option the buyer picked, if the product has options.
+    variant: { type: new Schema({ vid: String, name: String }, { _id: false }), default: undefined },
     downloadCount: { type: Number, default: 0, min: 0 },
     lastDownloadedAt: { type: Date },
     // Copied from the product when it is deleted, so buyers keep their lifetime downloads (lib/data/product-writes.js).
@@ -76,6 +79,37 @@ const orderSchema = new Schema(
           transactionId: { type: String, trim: true },
           code: { type: String, trim: true }, // last PayFast result code
           message: { type: String, trim: true, maxlength: 300 },
+        },
+        { _id: false },
+      ),
+      default: undefined,
+    },
+
+    // Orders with dropship products: where CJ delivers them, and how sending the order to CJ went (lib/cj-orders.js).
+    shippingAddress: {
+      type: new Schema(
+        {
+          name: { type: String, trim: true, maxlength: 100 },
+          phone: { type: String, trim: true, maxlength: 20 },
+          address: { type: String, trim: true, maxlength: 300 },
+          city: { type: String, trim: true, maxlength: 80 },
+          province: { type: String, trim: true, maxlength: 80 },
+          zip: { type: String, trim: true, maxlength: 12 },
+          country: { type: String, trim: true, uppercase: true, maxlength: 2 }, // ISO code, e.g. PK
+        },
+        { _id: false },
+      ),
+      default: undefined,
+    },
+    cj: {
+      type: new Schema(
+        {
+          status: { type: String, enum: ['waiting', 'sending', 'sent', 'failed'], default: 'waiting' }, // waiting = not sent to CJ yet
+          orderId: String, // CJ's order id
+          amount: Number, // what CJ charges for it, cents
+          paid: Boolean, // paid from the CJ wallet (CJ_AUTO_PAY) — otherwise pay it in the CJ dashboard
+          error: { type: String, maxlength: 500 },
+          sentAt: Date,
         },
         { _id: false },
       ),

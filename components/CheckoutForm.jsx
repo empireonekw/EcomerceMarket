@@ -46,6 +46,46 @@ function submitToPayFast({ action, fields }) {
   form.submit();
 }
 
+const PROVINCES = ['Punjab', 'Sindh', 'Khyber Pakhtunkhwa', 'Balochistan', 'Islamabad Capital Territory', 'Gilgit-Baltistan', 'Azad Kashmir'];
+const FIELD = 'mt-2 h-12 w-full rounded-xl border px-4 focus:border-black focus:outline-none focus:ring-2 focus:ring-brand-500/20';
+
+/** Delivery address, for carts with delivered (dropship) products. `errors`: field → message from the server. */
+function DeliveryAddress({ errors }) {
+  const field = (name, label, props = {}) => (
+    <div className={props.wide ? 'sm:col-span-2' : ''}>
+      <label htmlFor={name} className="block text-sm font-medium">
+        {label}
+      </label>
+      {props.options ? (
+        <select id={name} name={name} required defaultValue="" className={`${FIELD} bg-white ${errors[name] ? 'border-red-400' : 'border-stone-300'}`}>
+          <option value="" disabled>
+            Choose…
+          </option>
+          {props.options.map((o) => (
+            <option key={o}>{o}</option>
+          ))}
+        </select>
+      ) : (
+        <input id={name} name={name} required={!props.optional} maxLength={props.max} autoComplete={props.autoComplete} className={`${FIELD} ${errors[name] ? 'border-red-400' : 'border-stone-300'}`} />
+      )}
+      {errors[name] && <p className="mt-1 text-xs text-red-600">{errors[name]}</p>}
+    </div>
+  );
+  return (
+    <>
+      <h2 className="headline mt-10 text-2xl">Delivery address</h2>
+      <p className="mt-1 text-sm text-stone-500">Delivery anywhere in Pakistan is free. The courier calls the mobile number above.</p>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        {field('shipName', 'Full name', { wide: true, max: 100, autoComplete: 'name' })}
+        {field('shipAddress', 'House, street and area', { wide: true, max: 300, autoComplete: 'street-address' })}
+        {field('shipCity', 'City', { max: 80, autoComplete: 'address-level2' })}
+        {field('shipProvince', 'Province', { options: PROVINCES })}
+        {field('shipZip', 'Postal code (optional)', { optional: true, max: 12, autoComplete: 'postal-code' })}
+      </div>
+    </>
+  );
+}
+
 function Spinner() {
   return <span aria-hidden="true" className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />;
 }
@@ -57,10 +97,12 @@ export default function CheckoutForm({ demoMode = false, paymentsEnabled = false
   const [status, setStatus] = useState('idle'); // idle | submitting | redirecting | paying
   const [error, setError] = useState(null);
   const [phoneError, setPhoneError] = useState(null);
+  const [fieldErrors, setFieldErrors] = useState({}); // delivery address problems from the server
   const money = (cents) => formatPrice(cents, currency);
   // Paid orders go through PayFast (charged in rupees) unless this is a local demo.
   const viaPayFast = paymentsEnabled && !demoMode && totals.total > 0;
   const charge = chargeAmount(totals.total, currency);
+  const delivered = items.some((i) => i.dropship); // physical products: ask where to deliver them
 
   async function onSubmit(event) {
     event.preventDefault();
@@ -69,6 +111,7 @@ export default function CheckoutForm({ demoMode = false, paymentsEnabled = false
     setStatus('submitting');
 
     setPhoneError(null);
+    setFieldErrors({});
     const form = new FormData(event.currentTarget);
     try {
       const res = await fetch('/api/orders', {
@@ -77,8 +120,17 @@ export default function CheckoutForm({ demoMode = false, paymentsEnabled = false
         body: JSON.stringify({
           email: form.get('email'),
           phone: form.get('phone') ?? undefined,
-          items: items.map((i) => ({ _id: i._id })),
+          items: items.map((i) => ({ _id: i._id, vid: i.vid })),
           expectedTotal: totals.total,
+          ...(delivered && {
+            shipping: {
+              name: form.get('shipName'),
+              address: form.get('shipAddress'),
+              city: form.get('shipCity'),
+              province: form.get('shipProvince'),
+              zip: form.get('shipZip'),
+            },
+          }),
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -101,6 +153,7 @@ export default function CheckoutForm({ demoMode = false, paymentsEnabled = false
       }
 
       if (data.details?.phone) setPhoneError(data.details.phone);
+      if (data.details) setFieldErrors(data.details);
       if (data.code === 'price_changed') syncCart(data.details.items);
       if (data.code === 'items_unavailable') data.details.missing.forEach(removeFromCart);
       setError(data.error || 'Something went wrong. Please try again.');
@@ -127,7 +180,7 @@ export default function CheckoutForm({ demoMode = false, paymentsEnabled = false
       <div className="grid min-h-[40vh] place-items-center text-center" role="status">
         <div>
           <span className="mx-auto block size-10 animate-spin rounded-full border-4 border-stone-200 border-t-brand-600" />
-          <p className="mt-4 font-medium">Order confirmed, preparing your downloads…</p>
+          <p className="mt-4 font-medium">Order confirmed, opening your receipt…</p>
         </div>
       </div>
     );
@@ -168,7 +221,7 @@ export default function CheckoutForm({ demoMode = false, paymentsEnabled = false
           </p>
         ) : (
           <p className="mt-1 text-sm text-stone-500">
-            Your receipt and download links are tied to this email.{' '}
+            {delivered ? 'Your receipt is tied to this email.' : 'Your receipt and download links are tied to this email.'}{' '}
             <Link href="/login?next=/checkout" className="font-medium text-ink underline-offset-2 hover:underline">
               Log in
             </Link>{' '}
@@ -194,7 +247,7 @@ export default function CheckoutForm({ demoMode = false, paymentsEnabled = false
           className="mt-2 h-12 w-full rounded-xl border border-stone-300 px-4 focus:border-black focus:outline-none focus:ring-2 focus:ring-brand-500/20"
         />
 
-        {viaPayFast && (
+        {(viaPayFast || delivered) && (
           <>
             <label htmlFor="phone" className="mt-5 block text-sm font-medium">
               Mobile number
@@ -214,10 +267,12 @@ export default function CheckoutForm({ demoMode = false, paymentsEnabled = false
               className={`mt-2 h-12 w-full rounded-xl border px-4 focus:border-black focus:outline-none focus:ring-2 focus:ring-brand-500/20 ${phoneError ? 'border-red-400' : 'border-stone-300'}`}
             />
             <p id="phone-hint" className={`mt-2 text-xs ${phoneError ? 'text-red-600' : 'text-stone-500'}`}>
-              {phoneError || 'For your JazzCash / Easypaisa wallet or the bank’s one-time code.'}
+              {phoneError || (delivered ? 'For the courier, and your wallet or bank’s one-time code.' : 'For your JazzCash / Easypaisa wallet or the bank’s one-time code.')}
             </p>
           </>
         )}
+
+        {delivered && <DeliveryAddress errors={fieldErrors} />}
 
         <h2 className="headline mt-10 text-2xl">Payment</h2>
         {demoMode ? (
@@ -264,7 +319,7 @@ export default function CheckoutForm({ demoMode = false, paymentsEnabled = false
             payLabel
           )}
         </button>
-        <p className="mt-3 text-center text-xs text-stone-500">Instant delivery · Secure checkout · Lifetime access</p>
+        <p className="mt-3 text-center text-xs text-stone-500">{delivered ? 'Free delivery · Secure checkout' : 'Instant delivery · Secure checkout · Lifetime access'}</p>
         {/* What payment providers look for at checkout: the policies that apply, linked before the buyer pays. */}
         <p className="mt-3 text-center text-xs leading-relaxed text-stone-500">
           By placing your order you agree to our <PolicyLink href="/terms">Terms of Service</PolicyLink> and{' '}
@@ -286,7 +341,10 @@ export default function CheckoutForm({ demoMode = false, paymentsEnabled = false
                   <Image src={item.coverImage} alt="" fill sizes="64px" placeholder="blur" blurDataURL={NEUTRAL_BLUR_DATA_URL} className="object-cover" />
                 )}
               </div>
-              <p className="line-clamp-2 min-w-0 flex-1 text-sm font-medium">{item.title}</p>
+              <p className="min-w-0 flex-1 text-sm font-medium">
+                <span className="line-clamp-2">{item.title}</span>
+                {item.variantName && <span className="block text-xs font-normal text-stone-500">{item.variantName}</span>}
+              </p>
               <span className="text-sm font-medium">{item.price === 0 ? 'Free' : money(item.price)}</span>
             </li>
           ))}

@@ -1,7 +1,7 @@
 import Link from '@/components/PrefetchLink';
 import JsonLd, { breadcrumbLd } from '@/components/JsonLd';
 import { notFound } from 'next/navigation';
-import { BadgeCheck, Check, ChevronRight, Download, FileText, Layers, Lock, MapPin, RefreshCw, Scale, ShoppingBag, Star, Tag } from 'lucide-react';
+import { BadgeCheck, Check, ChevronRight, Download, FileText, Layers, Lock, MapPin, RefreshCw, Scale, ShoppingBag, Star, Tag, Truck } from 'lucide-react';
 import BackLink from '@/components/BackLink';
 import ExpandableText from '@/components/ExpandableText';
 import ProductGallery from '@/components/ProductGallery';
@@ -9,6 +9,7 @@ import ProductGrid from '@/components/ProductGrid';
 import RichText from '@/components/RichText';
 import AddToCartButton from '@/components/AddToCartButton';
 import BuyNowButton from '@/components/BuyNowButton';
+import VariantBuyBox from '@/components/VariantBuyBox';
 import MessageSellerButton from '@/components/messages/MessageSellerButton';
 import VerifiedBadge from '@/components/VerifiedBadge';
 import Stars from '@/components/Stars';
@@ -18,7 +19,7 @@ import ProductViewTracker from '@/components/ProductViewTracker';
 import { getProductBySlug, getRelatedProducts, getShopSummary } from '@/lib/data/products';
 import { getCategories } from '@/lib/data/categories';
 import { countryOf } from '@/lib/seller-onboarding';
-import { deliveryLabel, formatFileSize, formatPrice, isAccessLink, tagHref } from '@/lib/utils';
+import { deliveryLabel, formatFileSize, formatPrice, isAccessLink, isDropship, tagHref } from '@/lib/utils';
 import { LICENSES, labelOf } from '@/lib/listing';
 import { stripRichText } from '@/lib/rich-text';
 import { siteConfig } from '@/lib/site';
@@ -138,6 +139,9 @@ export default async function ProductPage({ params }) {
   const fileSize = formatFileSize(product.fileSize);
   const discount = product.compareAtPrice > product.price ? Math.round((1 - product.price / product.compareAtPrice) * 100) : 0;
   const accessLink = isAccessLink(product);
+  const dropship = isDropship(product);
+  // Options at different prices: the headline shows the lowest ("From …").
+  const priceVaries = new Set((product.variants ?? []).map((v) => v.price)).size > 1;
   const cartProduct = {
     _id: product._id,
     slug: product.slug,
@@ -146,6 +150,7 @@ export default async function ProductPage({ params }) {
     currency: product.currency,
     coverImage: product.coverImage,
     accessLink,
+    dropship,
   };
   const intro = String(product.description ?? '')
     .split(/\n\s*\n/)[0]
@@ -206,7 +211,7 @@ export default async function ProductPage({ params }) {
                 ? 'Free'
                 : discount > 0
                   ? `Now ${formatPrice(product.price, product.currency)}`
-                  : formatPrice(product.price, product.currency)}
+                  : `${priceVaries ? 'From ' : ''}${formatPrice(product.price, product.currency)}`}
             </span>
             {discount > 0 && (
               <>
@@ -238,14 +243,18 @@ export default async function ProductPage({ params }) {
           </p>
 
           <ul className="mt-4 space-y-2 text-base text-stone-700">
-            <li className="flex items-center gap-3">
-              <Check size={18} strokeWidth={2.25} aria-hidden="true" className="shrink-0 text-sky-700" />
-              {accessLink ? 'Instant access: your link is ready the moment you pay' : 'Instant download: your files are ready the moment you pay'}
-            </li>
-            <li className="flex items-center gap-3">
-              <Check size={18} strokeWidth={2.25} aria-hidden="true" className="shrink-0 text-sky-700" />
-              Yours to keep: download again any time from Purchases
-            </li>
+            {(dropship
+              ? ['Free delivery to your door anywhere in Pakistan', 'Shipped to you after you pay, with no extra charges']
+              : [
+                  accessLink ? 'Instant access: your link is ready the moment you pay' : 'Instant download: your files are ready the moment you pay',
+                  'Yours to keep: download again any time from Purchases',
+                ]
+            ).map((text) => (
+              <li key={text} className="flex items-center gap-3">
+                <Check size={18} strokeWidth={2.25} aria-hidden="true" className="shrink-0 text-sky-700" />
+                {text}
+              </li>
+            ))}
             <li className="flex items-center gap-3">
               <Check size={18} strokeWidth={2.25} aria-hidden="true" className="shrink-0 text-sky-700" />
               Secure checkout
@@ -268,8 +277,14 @@ export default async function ProductPage({ params }) {
           )}
 
           <div className="mt-6 space-y-3">
-            <BuyNowButton product={cartProduct} />
-            <AddToCartButton product={cartProduct} />
+            {product.variants?.length > 1 ? (
+              <VariantBuyBox product={cartProduct} variants={product.variants} />
+            ) : (
+              <>
+                <BuyNowButton product={cartProduct} />
+                <AddToCartButton product={cartProduct} />
+              </>
+            )}
           </div>
 
           {/* ---------- Highlights ---------- */}
@@ -278,7 +293,7 @@ export default async function ProductPage({ params }) {
               Highlights
             </h2>
             <ul className="mt-4 space-y-4">
-              <Fact icon={Download}>{deliveryLabel(product)}</Fact>
+              <Fact icon={dropship ? Truck : Download}>{deliveryLabel(product)}</Fact>
               {product.fileFormat && <Fact icon={FileText}>Format: {product.fileFormat}</Fact>}
               {fileSize && <Fact icon={Layers}>Size: {fileSize}</Fact>}
               {product.license && <Fact icon={Scale}>Licence: {labelOf(LICENSES, product.license)}</Fact>}
@@ -330,10 +345,16 @@ export default async function ProductPage({ params }) {
               Delivery
             </h2>
             <ul className="mt-4 space-y-4">
-              <Fact icon={Download}>
-                {accessLink ? 'Access link delivered instantly after payment' : 'Digital files delivered instantly after payment'}
-              </Fact>
-              <Fact icon={RefreshCw}>Lifetime access from your Purchases page</Fact>
+              {dropship ? (
+                <Fact icon={Truck}>Shipped from our supplier’s warehouse straight to your address in Pakistan</Fact>
+              ) : (
+                <>
+                  <Fact icon={Download}>
+                    {accessLink ? 'Access link delivered instantly after payment' : 'Digital files delivered instantly after payment'}
+                  </Fact>
+                  <Fact icon={RefreshCw}>Lifetime access from your Purchases page</Fact>
+                </>
+              )}
               <Fact icon={Lock}>Secure checkout: cards, JazzCash, Easypaisa and bank transfer</Fact>
               {country && <Fact icon={MapPin}>Made by a creator in {country}</Fact>}
             </ul>

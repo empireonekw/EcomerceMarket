@@ -12,7 +12,8 @@ import { calculateTotals } from '@/lib/pricing';
  *  - cross-tab sync via the `storage` event,
  *  - synchronous updates → the badge, buttons and drawer update in the same frame as the click.
  *
- * Digital goods: each product appears at most once. Prices are display-only — the server re-prices at checkout.
+ * Each product appears at most once (for a delivered product with options: the option picked, `vid`). Prices are
+ * display-only — the server re-prices at checkout.
  */
 
 const STORAGE_KEY = 'apex-cart-v1';
@@ -61,7 +62,8 @@ const noopSubscribe = () => () => {};
 
 /** Only the fields the cart UI needs — keeps localStorage small. */
 // accessLink: delivered as an access link (Figma / Notion / external) rather than a file — drives the cart wording.
-const toCartItem = ({ _id, slug, title, price, currency = 'USD', coverImage, accessLink, deliveryType, fileFormat }) => ({
+// dropship: delivered to the buyer (CJ Dropshipping); vid / variantName: the option picked.
+const toCartItem = ({ _id, slug, title, price, currency = 'USD', coverImage, accessLink, deliveryType, fileFormat, dropship, vid, variantName }) => ({
   _id: String(_id),
   slug,
   title,
@@ -69,6 +71,8 @@ const toCartItem = ({ _id, slug, title, price, currency = 'USD', coverImage, acc
   currency,
   coverImage,
   accessLink: accessLink ?? isAccessLink({ deliveryType, fileFormat }),
+  ...((dropship || deliveryType === 'dropship') && { dropship: true }),
+  ...(vid && { vid, variantName }),
 });
 
 const CartContext = createContext(null);
