@@ -28,7 +28,7 @@ export default async function DropshippingPage() {
     <>
       <PageTitle
         title="Dropshipping"
-        description="Products from CJ Dropshipping, priced with delivery to Pakistan included. Paid orders are sent to CJ, who ships them."
+        description="Products from CJ Dropshipping, shipped worldwide. Buyers pay CJ’s shipping at checkout; paid orders are sent to CJ, who ships them."
       />
 
       {!configured && (

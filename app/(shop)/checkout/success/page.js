@@ -244,7 +244,7 @@ export default async function CheckoutSuccessPage({ searchParams }) {
             ))}
           </tbody>
           <tfoot className="text-stone-600">
-            {(order.feeAmount > 0 || order.taxAmount > 0) && (
+            {(order.feeAmount > 0 || order.taxAmount > 0 || order.shippingAmount > 0) && (
               <tr>
                 <th scope="row" className="pt-3 text-left font-normal">Subtotal</th>
                 <td className="pt-3 text-right">{money(order.subtotal)}</td>
@@ -260,6 +260,12 @@ export default async function CheckoutSuccessPage({ searchParams }) {
               <tr>
                 <th scope="row" className="pt-1 text-left font-normal">Tax</th>
                 <td className="pt-1 text-right">{money(order.taxAmount)}</td>
+              </tr>
+            )}
+            {order.shippingAmount > 0 && (
+              <tr>
+                <th scope="row" className="pt-1 text-left font-normal">Shipping</th>
+                <td className="pt-1 text-right">{money(order.shippingAmount)}</td>
               </tr>
             )}
             <tr className="text-base font-medium text-ink">

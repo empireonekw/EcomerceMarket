@@ -54,6 +54,7 @@ const orderSchema = new Schema(
     subtotal: { type: Number, min: 0, default: 0 },
     taxAmount: { type: Number, min: 0, default: 0 },
     feeAmount: { type: Number, min: 0, default: 0 },
+    shippingAmount: { type: Number, min: 0, default: 0 }, // delivered (dropship) products: what the buyer pays for shipping
     totalAmount: { type: Number, required: true, min: 0 },
     currency: { type: String, default: 'USD', uppercase: true },
 
@@ -95,7 +96,7 @@ const orderSchema = new Schema(
           city: { type: String, trim: true, maxlength: 80 },
           province: { type: String, trim: true, maxlength: 80 },
           zip: { type: String, trim: true, maxlength: 12 },
-          country: { type: String, trim: true, uppercase: true, maxlength: 2 }, // ISO code, e.g. PK
+          country: { type: String, trim: true, uppercase: true, maxlength: 2 }, // ISO code, e.g. PK, US
         },
         { _id: false },
       ),
@@ -105,6 +106,8 @@ const orderSchema = new Schema(
       type: new Schema(
         {
           status: { type: String, enum: ['waiting', 'sending', 'sent', 'failed'], default: 'waiting' }, // waiting = not sent to CJ yet
+          logisticName: String, // CJ shipping line quoted at checkout, used when ordering
+          shippingCost: Number, // what CJ charges for shipping, cents (the buyer paid shippingAmount)
           orderId: String, // CJ's order id
           amount: Number, // what CJ charges for it, cents
           paid: Boolean, // paid from the CJ wallet (CJ_AUTO_PAY) — otherwise pay it in the CJ dashboard
@@ -126,7 +129,7 @@ const orderSchema = new Schema(
 orderSchema.pre('validate', function computeTotals() {
   if (Array.isArray(this.items)) {
     this.subtotal = this.items.reduce((sum, i) => sum + i.price * (i.quantity ?? 1), 0);
-    this.totalAmount = this.subtotal + (this.taxAmount ?? 0) + (this.feeAmount ?? 0);
+    this.totalAmount = this.subtotal + (this.taxAmount ?? 0) + (this.feeAmount ?? 0) + (this.shippingAmount ?? 0);
   }
   // Smart default: unless an admin set it by hand, the status follows the payment.
   if (this.statusSetBy !== 'admin') this.status = autoOrderStatus(this);

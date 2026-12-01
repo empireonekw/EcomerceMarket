@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -11,6 +11,7 @@ import { chargeAmount, formatPkr, formatTaxRate } from '@/lib/pricing';
 import { CreditCard, Landmark, QrCode, Smartphone } from 'lucide-react';
 import { PENDING_ORDER_KEY } from '@/components/PaymentStatusHelpers';
 import EmailVerification from '@/components/EmailVerification';
+import { COUNTRIES } from '@/lib/countries';
 
 /** A policy linked under the pay button (opens in a new tab so the buyer doesn't leave checkout). */
 function PolicyLink({ href, children }) {
@@ -46,44 +47,93 @@ function submitToPayFast({ action, fields }) {
   form.submit();
 }
 
-const PROVINCES = ['Punjab', 'Sindh', 'Khyber Pakhtunkhwa', 'Balochistan', 'Islamabad Capital Territory', 'Gilgit-Baltistan', 'Azad Kashmir'];
 const FIELD = 'mt-2 h-12 w-full rounded-xl border px-4 focus:border-black focus:outline-none focus:ring-2 focus:ring-brand-500/20';
 
-/** Delivery address, for carts with delivered (dropship) products. `errors`: field → message from the server. */
-function DeliveryAddress({ errors }) {
+/**
+ * Delivery address, for carts with delivered (dropship) products: any country (changing it re-prices the shipping).
+ * `errors`: field → message from the server.
+ */
+function DeliveryAddress({ errors, country, onCountry }) {
+  const border = (name) => (errors[name] ? 'border-red-400' : 'border-stone-300');
   const field = (name, label, props = {}) => (
     <div className={props.wide ? 'sm:col-span-2' : ''}>
       <label htmlFor={name} className="block text-sm font-medium">
         {label}
       </label>
-      {props.options ? (
-        <select id={name} name={name} required defaultValue="" className={`${FIELD} bg-white ${errors[name] ? 'border-red-400' : 'border-stone-300'}`}>
-          <option value="" disabled>
-            Choose…
-          </option>
-          {props.options.map((o) => (
-            <option key={o}>{o}</option>
-          ))}
-        </select>
-      ) : (
-        <input id={name} name={name} required={!props.optional} maxLength={props.max} autoComplete={props.autoComplete} className={`${FIELD} ${errors[name] ? 'border-red-400' : 'border-stone-300'}`} />
-      )}
+      <input
+        id={name}
+        name={name}
+        type={props.type ?? 'text'}
+        required={!props.optional}
+        maxLength={props.max}
+        autoComplete={props.autoComplete}
+        placeholder={props.placeholder}
+        className={`${FIELD} ${border(name)}`}
+      />
       {errors[name] && <p className="mt-1 text-xs text-red-600">{errors[name]}</p>}
     </div>
   );
   return (
     <>
       <h2 className="headline mt-10 text-2xl">Delivery address</h2>
-      <p className="mt-1 text-sm text-stone-500">Delivery anywhere in Pakistan is free. The courier calls the mobile number above.</p>
+      <p className="mt-1 text-sm text-stone-500">We ship worldwide. Shipping is priced for your country and shown in the order summary.</p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <label htmlFor="shipCountry" className="block text-sm font-medium">
+            Country
+          </label>
+          <select
+            id="shipCountry"
+            name="shipCountry"
+            required
+            value={country}
+            onChange={(e) => onCountry(e.target.value)}
+            autoComplete="country"
+            className={`${FIELD} bg-white ${border('shipCountry')}`}
+          >
+            {COUNTRIES.map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          {errors.shipCountry && <p className="mt-1 text-xs text-red-600">{errors.shipCountry}</p>}
+        </div>
         {field('shipName', 'Full name', { wide: true, max: 100, autoComplete: 'name' })}
         {field('shipAddress', 'House, street and area', { wide: true, max: 300, autoComplete: 'street-address' })}
         {field('shipCity', 'City', { max: 80, autoComplete: 'address-level2' })}
-        {field('shipProvince', 'Province', { options: PROVINCES })}
+        {field('shipProvince', 'State / province / region', { max: 80, autoComplete: 'address-level1' })}
         {field('shipZip', 'Postal code (optional)', { optional: true, max: 12, autoComplete: 'postal-code' })}
+        {field('shipPhone', 'Phone for the courier', { type: 'tel', max: 20, autoComplete: 'tel', placeholder: '+92 300 1234567' })}
       </div>
     </>
   );
+}
+
+/** The shipping price for the cart's delivered products to `country`, from POST /api/shipping. */
+function useShippingQuote(items, country, enabled) {
+  const [quote, setQuote] = useState({ state: 'idle' }); // idle | loading | ready | error
+  const key = JSON.stringify(items.filter((i) => i.dropship).map((i) => [i._id, i.vid]));
+  useEffect(() => {
+    if (!enabled) return;
+    let current = true;
+    setQuote({ state: 'loading' });
+    fetch('/api/shipping', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ country, items: JSON.parse(key).map(([_id, vid]) => ({ _id, vid })) }),
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!current) return;
+        setQuote(res.ok ? { state: 'ready', charge: data.charge, days: data.days } : { state: 'error', error: data.error || 'We couldn’t get a shipping price.' });
+      })
+      .catch(() => current && setQuote({ state: 'error', error: 'Network error. Check your connection.' }));
+    return () => {
+      current = false;
+    };
+  }, [country, key, enabled]);
+  return quote;
 }
 
 function Spinner() {
@@ -99,10 +149,16 @@ export default function CheckoutForm({ demoMode = false, paymentsEnabled = false
   const [phoneError, setPhoneError] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({}); // delivery address problems from the server
   const money = (cents) => formatPrice(cents, currency);
-  // Paid orders go through PayFast (charged in rupees) unless this is a local demo.
-  const viaPayFast = paymentsEnabled && !demoMode && totals.total > 0;
-  const charge = chargeAmount(totals.total, currency);
   const delivered = items.some((i) => i.dropship); // physical products: ask where to deliver them
+  const [country, setCountry] = useState('PK');
+  const shipping = useShippingQuote(items, country, delivered && hydrated);
+  // Shipping is paid on top of the products (the server prices it again from CJ).
+  const shippingCharge = delivered ? (shipping.charge ?? 0) : 0;
+  const total = totals.total + shippingCharge;
+  const shippingPending = delivered && shipping.state !== 'ready';
+  // Paid orders go through PayFast (charged in rupees) unless this is a local demo.
+  const viaPayFast = paymentsEnabled && !demoMode && total > 0;
+  const charge = chargeAmount(total, currency);
 
   async function onSubmit(event) {
     event.preventDefault();
@@ -121,7 +177,7 @@ export default function CheckoutForm({ demoMode = false, paymentsEnabled = false
           email: form.get('email'),
           phone: form.get('phone') ?? undefined,
           items: items.map((i) => ({ _id: i._id, vid: i.vid })),
-          expectedTotal: totals.total,
+          expectedTotal: total,
           ...(delivered && {
             shipping: {
               name: form.get('shipName'),
@@ -129,6 +185,8 @@ export default function CheckoutForm({ demoMode = false, paymentsEnabled = false
               city: form.get('shipCity'),
               province: form.get('shipProvince'),
               zip: form.get('shipZip'),
+              phone: form.get('shipPhone'),
+              country,
             },
           }),
         }),
@@ -201,7 +259,7 @@ export default function CheckoutForm({ demoMode = false, paymentsEnabled = false
     );
   }
 
-  const payLabel = totals.total === 0 ? 'Get my free downloads' : viaPayFast ? `Pay ${formatPkr(charge.paisa)}` : `Pay ${money(totals.total)}`;
+  const payLabel = total === 0 ? 'Get my free downloads' : viaPayFast ? `Pay ${formatPkr(charge.paisa)}` : `Pay ${money(total)}`;
 
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_24rem] lg:items-start">
@@ -247,7 +305,7 @@ export default function CheckoutForm({ demoMode = false, paymentsEnabled = false
           className="mt-2 h-12 w-full rounded-xl border border-stone-300 px-4 focus:border-black focus:outline-none focus:ring-2 focus:ring-brand-500/20"
         />
 
-        {(viaPayFast || delivered) && (
+        {viaPayFast && (
           <>
             <label htmlFor="phone" className="mt-5 block text-sm font-medium">
               Mobile number
@@ -267,12 +325,21 @@ export default function CheckoutForm({ demoMode = false, paymentsEnabled = false
               className={`mt-2 h-12 w-full rounded-xl border px-4 focus:border-black focus:outline-none focus:ring-2 focus:ring-brand-500/20 ${phoneError ? 'border-red-400' : 'border-stone-300'}`}
             />
             <p id="phone-hint" className={`mt-2 text-xs ${phoneError ? 'text-red-600' : 'text-stone-500'}`}>
-              {phoneError || (delivered ? 'For the courier, and your wallet or bank’s one-time code.' : 'For your JazzCash / Easypaisa wallet or the bank’s one-time code.')}
+              {phoneError || 'For your JazzCash / Easypaisa wallet or the bank’s one-time code.'}
             </p>
           </>
         )}
 
-        {delivered && <DeliveryAddress errors={fieldErrors} />}
+        {delivered && (
+          <DeliveryAddress
+            errors={fieldErrors}
+            country={country}
+            onCountry={(code) => {
+              setCountry(code);
+              setFieldErrors(({ shipCountry: _, ...rest }) => rest);
+            }}
+          />
+        )}
 
         <h2 className="headline mt-10 text-2xl">Payment</h2>
         {demoMode ? (
@@ -296,7 +363,7 @@ export default function CheckoutForm({ demoMode = false, paymentsEnabled = false
           </div>
         ) : (
           <p className="mt-2 text-sm text-stone-500">
-            {totals.total === 0 ? 'Nothing to pay, these items are free.' : 'Online payments are being set up. Please check back soon.'}
+            {total === 0 ? 'Nothing to pay, these items are free.' : 'Online payments are being set up. Please check back soon.'}
           </p>
         )}
 
@@ -308,7 +375,7 @@ export default function CheckoutForm({ demoMode = false, paymentsEnabled = false
 
         <button
           type="submit"
-          disabled={status === 'submitting' || user?.mustVerifyEmail}
+          disabled={status === 'submitting' || user?.mustVerifyEmail || shippingPending}
           className="btn btn-lg btn-primary mt-6 w-full"
         >
           {status === 'submitting' ? (
@@ -319,7 +386,7 @@ export default function CheckoutForm({ demoMode = false, paymentsEnabled = false
             payLabel
           )}
         </button>
-        <p className="mt-3 text-center text-xs text-stone-500">{delivered ? 'Free delivery · Secure checkout' : 'Instant delivery · Secure checkout · Lifetime access'}</p>
+        <p className="mt-3 text-center text-xs text-stone-500">{delivered ? 'Worldwide delivery · Secure checkout' : 'Instant delivery · Secure checkout · Lifetime access'}</p>
         {/* What payment providers look for at checkout: the policies that apply, linked before the buyer pays. */}
         <p className="mt-3 text-center text-xs leading-relaxed text-stone-500">
           By placing your order you agree to our <PolicyLink href="/terms">Terms of Service</PolicyLink> and{' '}
@@ -351,7 +418,7 @@ export default function CheckoutForm({ demoMode = false, paymentsEnabled = false
         </ul>
         <dl className="mt-4 space-y-2 border-t border-stone-200 pt-4 text-sm">
           {/* Fee and tax lines only when they add something; otherwise the total says it all. */}
-          {(totals.fee > 0 || totals.tax > 0) && (
+          {(totals.fee > 0 || totals.tax > 0 || delivered) && (
             <>
               <div className="flex justify-between text-stone-600">
                 <dt>Subtotal</dt>
@@ -369,11 +436,22 @@ export default function CheckoutForm({ demoMode = false, paymentsEnabled = false
                   <dd className="font-medium text-ink">{money(totals.tax)}</dd>
                 </div>
               )}
+              {delivered && (
+                <div className="flex justify-between gap-3 text-stone-600">
+                  <dt>
+                    Shipping
+                    {shipping.days && <span className="block text-xs text-stone-500">{shipping.days} days</span>}
+                  </dt>
+                  <dd className={`text-right font-medium ${shipping.state === 'error' ? 'text-red-600' : 'text-ink'}`}>
+                    {shipping.state === 'ready' ? money(shipping.charge) : shipping.state === 'error' ? shipping.error : 'Calculating…'}
+                  </dd>
+                </div>
+              )}
             </>
           )}
-          <div className={`flex justify-between text-base font-medium ${totals.fee > 0 || totals.tax > 0 ? 'border-t border-stone-200 pt-3' : ''}`}>
+          <div className={`flex justify-between text-base font-medium ${totals.fee > 0 || totals.tax > 0 || delivered ? 'border-t border-stone-200 pt-3' : ''}`}>
             <dt>Total</dt>
-            <dd>{money(totals.total)}</dd>
+            <dd>{money(total)}</dd>
           </div>
           {viaPayFast && charge.rate !== 1 && (
             <div className="rounded-xl bg-brand-50 px-4 py-3">

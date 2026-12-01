@@ -83,7 +83,7 @@ export default function CjImportPanel({ initial }) {
       </dl>
       {status.startedAt && (
         <p className="mt-4 text-xs text-stone-500">
-          This run: {status.imported} imported, {status.skipped} skipped (already here, no photo, or can’t ship to Pakistan), {status.failed} failed
+          This run: {status.imported} imported, {status.skipped} skipped (already here, or no price or photo), {status.failed} failed
           {status.lastTitle && ` · last: ${status.lastTitle}`}
         </p>
       )}

@@ -244,7 +244,7 @@ export default async function ProductPage({ params }) {
 
           <ul className="mt-4 space-y-2 text-base text-stone-700">
             {(dropship
-              ? ['Free delivery to your door anywhere in Pakistan', 'Shipped to you after you pay, with no extra charges']
+              ? ['Ships worldwide, delivered to your door', 'Shipping priced for your country at checkout']
               : [
                   accessLink ? 'Instant access: your link is ready the moment you pay' : 'Instant download: your files are ready the moment you pay',
                   'Yours to keep: download again any time from Purchases',
@@ -346,7 +346,7 @@ export default async function ProductPage({ params }) {
             </h2>
             <ul className="mt-4 space-y-4">
               {dropship ? (
-                <Fact icon={Truck}>Shipped from our supplier’s warehouse straight to your address in Pakistan</Fact>
+                <Fact icon={Truck}>Shipped from our supplier’s warehouse to your address, anywhere in the world. Shipping is added at checkout</Fact>
               ) : (
                 <>
                   <Fact icon={Download}>

@@ -149,9 +149,6 @@ const productSchema = new Schema(
         {
           pid: { type: String, required: true }, // CJ product id
           categoryId: String, // CJ category it was imported from
-          logisticName: String, // cheapest shipping line to Pakistan, used when ordering
-          shippingCost: Number, // cents, included in the price
-          deliveryDays: String, // e.g. "7-12"
           costs: [{ _id: false, vid: String, cost: Number }], // CJ price per variant, cents
           syncedAt: Date,
         },

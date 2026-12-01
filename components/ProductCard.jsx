@@ -89,7 +89,7 @@ export default function ProductCard({ product, preload = false, showShop = true 
       <div className="flex flex-1 flex-col pt-3">
         <p className="flex items-center gap-2 text-sm text-stone-500 @[17rem]:text-sm">
           {dropship ? <Truck size={15} strokeWidth={2} aria-hidden="true" /> : accessLink ? <Link2 size={15} strokeWidth={2} aria-hidden="true" /> : <Download size={15} strokeWidth={2} aria-hidden="true" />}
-          {dropship ? 'Free delivery' : accessLink ? 'Instant access' : 'Digital download'}
+          {dropship ? 'Ships worldwide' : accessLink ? 'Instant access' : 'Digital download'}
         </p>
 
         <h3 className="mt-0.5 truncate text-base leading-snug text-ink @[17rem]:text-base" title={title}>
