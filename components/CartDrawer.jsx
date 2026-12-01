@@ -104,7 +104,9 @@ export default function CartDrawer() {
                     <Link href={`/products/${item.slug}`} className="line-clamp-2 text-sm font-medium hover:underline">
                       {item.title}
                     </Link>
-                    <p className="mt-0.5 text-xs text-stone-500">{item.accessLink ? 'Instant access link' : 'Instant digital download'}</p>
+                    <p className="mt-0.5 text-xs text-stone-500">
+                      {item.dropship ? `${item.variantName ? `${item.variantName} · ` : ''}Free delivery to your door` : item.accessLink ? 'Instant access link' : 'Instant digital download'}
+                    </p>
                     <div className="mt-auto flex items-center justify-between pt-2">
                       <span className="text-sm font-medium">{item.price === 0 ? 'Free' : money(item.price)}</span>
                       <button

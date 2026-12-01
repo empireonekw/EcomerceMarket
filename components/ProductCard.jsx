@@ -1,9 +1,9 @@
 import Image from 'next/image';
 import Link from '@/components/PrefetchLink';
-import { ArrowRight, Award, Download, Link2, Star } from 'lucide-react';
+import { ArrowRight, Award, Download, Link2, Star, Truck } from 'lucide-react';
 import AddToCartButton from '@/components/AddToCartButton';
 import VerifiedBadge from '@/components/VerifiedBadge';
-import { formatPrice, isAccessLink, NEUTRAL_BLUR_DATA_URL } from '@/lib/utils';
+import { formatPrice, isAccessLink, isDropship, NEUTRAL_BLUR_DATA_URL } from '@/lib/utils';
 import { categoryHref } from '@/lib/category-tree';
 
 // Earned, not hand-picked: products with at least this many sales get the "Bestseller" badge.
@@ -41,6 +41,7 @@ export default function ProductCard({ product, preload = false, showShop = true 
   // A big seller on its own, or from a shop with 5+ sales in total (lib/data/products.js withCardDetails).
   const bestseller = salesCount >= BESTSELLER_MIN_SALES || Boolean(shop?.bestSeller);
   const accessLink = isAccessLink({ deliveryType, fileFormat });
+  const dropship = isDropship({ deliveryType });
   const sizes = '(min-width: 640px) 340px, 48vw';
 
   return (
@@ -87,8 +88,8 @@ export default function ProductCard({ product, preload = false, showShop = true 
       {/* ---------- Details (every row always present: equal heights) ---------- */}
       <div className="flex flex-1 flex-col pt-3">
         <p className="flex items-center gap-2 text-sm text-stone-500 @[17rem]:text-sm">
-          {accessLink ? <Link2 size={15} strokeWidth={2} aria-hidden="true" /> : <Download size={15} strokeWidth={2} aria-hidden="true" />}
-          {accessLink ? 'Instant access' : 'Digital download'}
+          {dropship ? <Truck size={15} strokeWidth={2} aria-hidden="true" /> : accessLink ? <Link2 size={15} strokeWidth={2} aria-hidden="true" /> : <Download size={15} strokeWidth={2} aria-hidden="true" />}
+          {dropship ? 'Free delivery' : accessLink ? 'Instant access' : 'Digital download'}
         </p>
 
         <h3 className="mt-0.5 truncate text-base leading-snug text-ink @[17rem]:text-base" title={title}>
@@ -134,7 +135,14 @@ export default function ProductCard({ product, preload = false, showShop = true 
         {/* Pushed to the bottom, so the buttons line up across a row. */}
         <div className="mt-auto flex items-center gap-4 pt-3">
           {/* Pass only what the cart needs to keep the client payload small. */}
-          <AddToCartButton outlined className="relative z-10" product={{ _id, slug, title, price, currency, coverImage, accessLink }} />
+          {dropship ? (
+            // Delivered products may have options (size, colour), picked on the product page.
+            <Link href={href} className="relative z-10 inline-flex h-10 shrink-0 items-center rounded-full border border-ink px-4 text-sm font-semibold text-ink hover:bg-ink hover:text-white">
+              View item
+            </Link>
+          ) : (
+            <AddToCartButton outlined className="relative z-10" product={{ _id, slug, title, price, currency, coverImage, accessLink }} />
+          )}
           {category && (
             <Link
               href={categoryHref(category)}

@@ -5,7 +5,8 @@ import { isUploadedSource, isUploadedVideo, ITEM_TYPES, LICENSES, LISTING_LIMITS
 
 const { Schema } = mongoose;
 
-export const DELIVERY_TYPES = ['file', 'external'];
+// 'dropship': a physical product from CJ Dropshipping (lib/cj-import.js), shipped to the buyer by CJ after payment.
+export const DELIVERY_TYPES = ['file', 'external', 'dropship'];
 // 'draft' = a seller's unfinished listing: private, never reviewed or shown, and only the title is required.
 export const PRODUCT_STATUSES = ['draft', 'pending', 'approved', 'rejected'];
 
@@ -103,7 +104,8 @@ const productSchema = new Schema(
     deliveryType: { type: String, enum: DELIVERY_TYPES, default: 'file' },
     downloadUrl: {
       type: String,
-      required: unlessDraft('A download/PDF file link is required'),
+      // Not for dropship products: CJ delivers those.
+      required: [function requiredForDownloads() { return this.status !== 'draft' && this.deliveryType !== 'dropship'; }, 'A download/PDF file link is required'],
       trim: true,
       select: false,
       alias: 'pdfFileUrl', // sellers submit a PDF link; it's stored (and delivered) like every other file
@@ -129,6 +131,33 @@ const productSchema = new Schema(
       default: undefined,
       select: false,
       validate: { validator: (v) => !v || v.length <= LISTING_LIMITS.files, message: `Add up to ${LISTING_LIMITS.files} files` },
+    },
+
+    // Dropship products: the options a buyer picks from (size, colour…), each with its own price in cents.
+    variants: {
+      type: [
+        new Schema(
+          { vid: { type: String, required: true }, name: { type: String, trim: true, maxlength: 200 }, image: String, price: { type: Number, min: 0, required: true } },
+          { _id: false },
+        ),
+      ],
+      default: undefined,
+    },
+    // Dropship products: what we pay CJ. Private (select: false): costs, CJ ids and the shipping line never reach the browser.
+    cj: {
+      type: new Schema(
+        {
+          pid: { type: String, required: true }, // CJ product id
+          categoryId: String, // CJ category it was imported from
+          logisticName: String, // cheapest shipping line to Pakistan, used when ordering
+          shippingCost: Number, // cents, included in the price
+          deliveryDays: String, // e.g. "7-12"
+          costs: [{ _id: false, vid: String, cost: Number }], // CJ price per variant, cents
+          syncedAt: Date,
+        },
+        { _id: false },
+      ),
+      select: false,
     },
 
     // How it's made + licence (seller listing form). Optional for platform products and drafts.
@@ -171,6 +200,7 @@ productSchema.index({ isPublished: 1, isFeatured: 1, createdAt: -1 }); // homepa
 productSchema.index({ tags: 1 }); // tag filter (multikey)
 productSchema.index({ sellerId: 1, createdAt: -1 }, { partialFilterExpression: { sellerId: { $exists: true } } }); // seller dashboard
 productSchema.index({ status: 1, createdAt: -1 }); // admin moderation queue
+productSchema.index({ 'cj.pid': 1 }, { unique: true, partialFilterExpression: { 'cj.pid': { $exists: true } } }); // one listing per CJ product
 // Search uses word-prefix regexes (lib/data/products.js → buildSearchFilter) so results update while typing.
 // At large catalog sizes, move it to an Atlas Search index with the `autocomplete` operator.
 

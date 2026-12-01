@@ -3,6 +3,7 @@
   "configurations": [
     { "name": "apex-prod", "runtimeExecutable": "npm", "runtimeArgs": ["run", "start"], "port": 3000 },
     { "name": "apex-dev", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 3000 },
-    { "name": "apex-dev-3001", "runtimeExecutable": "sh", "runtimeArgs": ["-c", "PORT=3001 npm run dev"], "port": 3001 }
+    { "name": "apex-dev-3001", "runtimeExecutable": "sh", "runtimeArgs": ["-c", "PORT=3001 npm run dev"], "port": 3001 },
+    { "name": "juice-shop", "runtimeExecutable": "sh", "runtimeArgs": ["-c", "cd /Users/sherry/Desktop/bugbounty/juice-shop_20.4.0-SNAPSHOT && PORT=3333 npm start"], "port": 3333 }
   ]
 }

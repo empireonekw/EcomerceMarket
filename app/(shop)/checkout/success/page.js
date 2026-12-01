@@ -83,6 +83,8 @@ export default async function CheckoutSuccessPage({ searchParams }) {
   const placedAt = new Date(order.paidAt ?? order.createdAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
   // paid → files · failed → try again · pending → PayFast hasn't confirmed yet (the page re-checks itself).
   const state = order.paymentStatus === 'paid' ? 'paid' : order.paymentStatus === 'failed' || order.paymentStatus === 'refunded' ? 'failed' : 'pending';
+  const delivered = order.items.filter((i) => i.dropship).length; // products CJ ships to the buyer
+  const allDelivered = delivered === order.items.length;
   const paymentLabel = [PAYMENT_LABELS[order.paymentProvider] ?? order.paymentProvider, order.charge?.method].filter(Boolean).join(' · ');
 
   return (
@@ -93,7 +95,9 @@ export default async function CheckoutSuccessPage({ searchParams }) {
         {state === 'paid' && (
           <>
             <ClearCartWhenPaid orderId={order._id} />
-            <h1 className="headline mt-6 text-4xl text-balance sm:text-5xl">Thank you! Your files are ready.</h1>
+            <h1 className="headline mt-6 text-4xl text-balance sm:text-5xl">
+              {allDelivered ? 'Thank you! Your order is confirmed.' : delivered ? 'Thank you! Your files are ready, the rest is on its way.' : 'Thank you! Your files are ready.'}
+            </h1>
             <p className="mx-auto mt-3 max-w-lg text-stone-600">
               Order <span className="font-medium text-ink">#{orderNumber}</span> for{' '}
               <span className="font-medium text-ink">{order.buyerEmail}</span>. Bookmark this page. It’s your permanent
@@ -140,7 +144,7 @@ export default async function CheckoutSuccessPage({ searchParams }) {
       {state === 'paid' && (
       <section className="mt-10" aria-labelledby="downloads-heading">
         <h2 id="downloads-heading" className="headline text-2xl">
-          Your downloads
+          {delivered ? 'Your items' : 'Your downloads'}
         </h2>
         <ul className="mt-4 space-y-3">
           {order.items.map((item) => {
@@ -157,6 +161,7 @@ export default async function CheckoutSuccessPage({ searchParams }) {
                     <Link href={`/products/${item.slug}`} className="line-clamp-2 font-medium hover:underline">
                       {item.title}
                     </Link>
+                    {item.variant?.name && <p className="mt-0.5 text-xs text-stone-500">{item.variant.name}</p>}
                     {link && (
                       <p className="mt-0.5 text-xs text-stone-500">
                         Re-download any time · link refreshes each time you open this page
@@ -165,7 +170,11 @@ export default async function CheckoutSuccessPage({ searchParams }) {
                   </div>
                 </div>
 
-                {link?.files?.length > 1 ? (
+                {item.dropship ? (
+                  <span className="shrink-0 rounded-full bg-emerald-50 px-4 py-2 text-sm font-medium text-emerald-800">
+                    Being shipped to {order.shippingAddress?.city ?? 'you'}
+                  </span>
+                ) : link?.files?.length > 1 ? (
                   <FileDownloads files={link.files} />
                 ) : link ? (
                   <a
