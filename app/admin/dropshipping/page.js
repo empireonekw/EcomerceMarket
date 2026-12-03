@@ -1,10 +1,14 @@
+import Link from 'next/link';
+import Pagination from '@/components/Pagination';
 import CjImportPanel from '@/components/admin/CjImportPanel';
+import PublishToggle from '@/components/admin/PublishToggle';
 import SendToCjButton from '@/components/admin/SendToCjButton';
 import { PageTitle, TABLE_HEAD } from '@/components/admin/ui';
+import Thumb from '@/components/dashboard/Thumb';
 import { EmptyState, formatDateTime } from '@/components/dashboard/ui';
 import { requireAdmin } from '@/lib/auth';
 import { cjConfigured, getBalance, pointsInfo } from '@/lib/cj';
-import { importProgress, importStatus } from '@/lib/cj-import';
+import { importProgress, importStatus, listImportedProducts } from '@/lib/cj-import';
 import { listCjOrders } from '@/lib/cj-orders';
 import { formatPrice } from '@/lib/utils';
 
@@ -13,14 +17,18 @@ export const metadata = { title: 'Dropshipping' };
 const CJ_STATUS = { waiting: 'Not sent yet', sending: 'Sending…', sent: 'Sent to CJ', failed: 'Failed' };
 
 /** Admin → Dropshipping: the CJ product import, the CJ wallet, and paid orders on their way to CJ. */
-export default async function DropshippingPage() {
+export default async function DropshippingPage({ searchParams }) {
   await requireAdmin();
+  const sp = await searchParams;
+  const q = String(sp.q ?? '').trim();
+  const page = Math.max(1, Number.parseInt(sp.page, 10) || 1);
   const configured = cjConfigured();
   const status = importStatus();
-  const [progress, orders, balance] = await Promise.all([
+  const [progress, orders, balance, products] = await Promise.all([
     importProgress(status.perCategory || 500),
     listCjOrders(),
     configured ? getBalance().catch(() => null) : null,
+    listImportedProducts({ page, q }),
   ]);
   const autoPay = process.env.CJ_AUTO_PAY === 'true';
 
@@ -94,6 +102,60 @@ export default async function DropshippingPage() {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+      </section>
+
+      <section id="products" className="mt-4 overflow-hidden rounded-2xl border border-stone-200 bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+          <p className="text-sm font-semibold text-ink">
+            Imported from CJ <span className="font-normal text-stone-500">· {products.total.toLocaleString('en-US')} products</span>
+          </p>
+          <form action="/admin/dropshipping#products" className="flex gap-2">
+            <input name="q" defaultValue={q} placeholder="Search titles…" className="h-9 w-56 rounded-full border border-stone-300 px-4 text-sm" />
+            <button className="btn btn-sm btn-dark">Search</button>
+          </form>
+        </div>
+        {products.items.length === 0 ? (
+          <div className="px-5 pb-5">
+            <EmptyState title={q ? 'No imported products match' : 'No products imported yet'} />
+          </div>
+        ) : (
+          <div className="overflow-x-auto px-3 pb-3">
+            <table className="w-full min-w-[720px] text-left text-sm">
+              <thead className={TABLE_HEAD}>
+                <tr>
+                  <th scope="col" className="px-3">Product</th>
+                  <th scope="col" className="px-3 text-right">CJ cost</th>
+                  <th scope="col" className="px-3 text-right">Our price</th>
+                  <th scope="col" className="px-3">Live</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-100">
+                {products.items.map((p) => (
+                  <tr key={p._id}>
+                    <td className="max-w-96 px-3 py-3">
+                      <div className="flex items-center gap-3">
+                        <Thumb src={p.coverImage} sizes="64px" className="aspect-square w-14 rounded-xl" />
+                        <div className="min-w-0">
+                          <Link href={`/products/${p.slug}`} target="_blank" className="line-clamp-2 font-medium text-ink hover:underline">
+                            {p.title}
+                          </Link>
+                          <p className="text-xs text-stone-500">
+                            {p.category} · added {formatDateTime(p.createdAt).date} ·{' '}
+                            <Link href={`/admin/products/${p._id}/edit`} className="hover:underline">Edit</Link> · CJ {p.pid}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-3 py-3 text-right whitespace-nowrap text-stone-600 tabular-nums">{formatPrice(p.cost, p.currency)}</td>
+                    <td className="px-3 py-3 text-right font-semibold whitespace-nowrap tabular-nums">{formatPrice(p.price, p.currency)}</td>
+                    <td className="px-3 py-3"><PublishToggle id={p._id} title={p.title} isPublished={p.isPublished} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <Pagination page={products.page} totalPages={products.totalPages} basePath="/admin/dropshipping" params={{ q }} />
           </div>
         )}
       </section>
