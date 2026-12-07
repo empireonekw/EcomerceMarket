@@ -87,6 +87,7 @@ export default function CjImportPanel({ initial }) {
           {status.lastTitle && ` · last: ${status.lastTitle}`}
         </p>
       )}
+      {status.lastError && <p className="mt-1 text-xs text-red-700">Last error: {status.lastError}</p>}
     </section>
   );
 }

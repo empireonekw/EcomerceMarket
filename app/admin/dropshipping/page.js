@@ -7,7 +7,7 @@ import { PageTitle, TABLE_HEAD } from '@/components/admin/ui';
 import Thumb from '@/components/dashboard/Thumb';
 import { EmptyState, formatDateTime } from '@/components/dashboard/ui';
 import { requireAdmin } from '@/lib/auth';
-import { cjConfigured, getBalance, pointsInfo } from '@/lib/cj';
+import { cjConfigured, getBalance } from '@/lib/cj';
 import { importProgress, importStatus, listImportedProducts } from '@/lib/cj-import';
 import { listCjOrders } from '@/lib/cj-orders';
 import { formatPrice } from '@/lib/utils';
@@ -23,7 +23,7 @@ export default async function DropshippingPage({ searchParams }) {
   const q = String(sp.q ?? '').trim();
   const page = Math.max(1, Number.parseInt(sp.page, 10) || 1);
   const configured = cjConfigured();
-  const status = importStatus();
+  const status = await importStatus();
   const [progress, orders, balance, products] = await Promise.all([
     importProgress(status.perCategory || 500),
     listCjOrders(),
@@ -46,7 +46,7 @@ export default async function DropshippingPage({ searchParams }) {
         </p>
       )}
 
-      <CjImportPanel initial={{ configured, status, progress, points: pointsInfo }} />
+      <CjImportPanel initial={{ configured, status, progress, points: status.points ?? null }} />
 
       <section className="mt-4 rounded-2xl border border-stone-200 bg-white p-5 text-sm text-stone-600">
         <h2 className="text-[15px] font-semibold text-ink">Paying CJ</h2>
