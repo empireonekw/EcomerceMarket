@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import AddToCartButton from '@/components/AddToCartButton';
 import BuyNowButton from '@/components/BuyNowButton';
+import ShippingEstimate from '@/components/ShippingEstimate';
 import { formatPrice } from '@/lib/utils';
 
 /**
@@ -31,6 +32,7 @@ export default function VariantBuyBox({ product, variants }) {
           </option>
         ))}
       </select>
+      <ShippingEstimate productId={product._id} vid={variant.vid} price={variant.price} currency={product.currency} />
       <BuyNowButton product={choice} />
       <AddToCartButton product={choice} />
     </div>

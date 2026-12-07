@@ -10,6 +10,7 @@ import RichText from '@/components/RichText';
 import AddToCartButton from '@/components/AddToCartButton';
 import BuyNowButton from '@/components/BuyNowButton';
 import VariantBuyBox from '@/components/VariantBuyBox';
+import ShippingEstimate from '@/components/ShippingEstimate';
 import MessageSellerButton from '@/components/messages/MessageSellerButton';
 import VerifiedBadge from '@/components/VerifiedBadge';
 import Stars from '@/components/Stars';
@@ -244,7 +245,7 @@ export default async function ProductPage({ params }) {
 
           <ul className="mt-4 space-y-2 text-base text-stone-700">
             {(dropship
-              ? ['Ships worldwide, delivered to your door', 'Shipping priced for your country at checkout']
+              ? ['Ships worldwide, delivered to your door', 'Shipping priced live for your country, below']
               : [
                   accessLink ? 'Instant access: your link is ready the moment you pay' : 'Instant download: your files are ready the moment you pay',
                   'Yours to keep: download again any time from Purchases',
@@ -281,6 +282,7 @@ export default async function ProductPage({ params }) {
               <VariantBuyBox product={cartProduct} variants={product.variants} />
             ) : (
               <>
+                {dropship && <ShippingEstimate productId={String(product._id)} price={product.price} currency={product.currency} />}
                 <BuyNowButton product={cartProduct} />
                 <AddToCartButton product={cartProduct} />
               </>

@@ -12,6 +12,7 @@ import { CreditCard, Landmark, QrCode, Smartphone } from 'lucide-react';
 import { PENDING_ORDER_KEY } from '@/components/PaymentStatusHelpers';
 import EmailVerification from '@/components/EmailVerification';
 import { COUNTRIES } from '@/lib/countries';
+import { savedCountry, saveCountry } from '@/lib/ship-country';
 
 /** A policy linked under the pay button (opens in a new tab so the buyer doesn't leave checkout). */
 function PolicyLink({ href, children }) {
@@ -151,6 +152,7 @@ export default function CheckoutForm({ demoMode = false, paymentsEnabled = false
   const money = (cents) => formatPrice(cents, currency);
   const delivered = items.some((i) => i.dropship); // physical products: ask where to deliver them
   const [country, setCountry] = useState('PK');
+  useEffect(() => setCountry(savedCountry()), []); // the country picked on a product page
   const shipping = useShippingQuote(items, country, delivered && hydrated);
   // Shipping is paid on top of the products (the server prices it again from CJ).
   const shippingCharge = delivered ? (shipping.charge ?? 0) : 0;
@@ -336,6 +338,7 @@ export default function CheckoutForm({ demoMode = false, paymentsEnabled = false
             country={country}
             onCountry={(code) => {
               setCountry(code);
+              saveCountry(code);
               setFieldErrors(({ shipCountry: _, ...rest }) => rest);
             }}
           />
