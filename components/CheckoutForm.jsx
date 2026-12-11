@@ -114,6 +114,7 @@ function DeliveryAddress({ errors, country, onCountry }) {
 /** The shipping price for the cart's delivered products to `country`, from POST /api/shipping. */
 function useShippingQuote(items, country, enabled) {
   const [quote, setQuote] = useState({ state: 'idle' }); // idle | loading | ready | error
+  const [attempt, setAttempt] = useState(0); // "Try again" asks CJ again
   const key = JSON.stringify(items.filter((i) => i.dropship).map((i) => [i._id, i.vid]));
   useEffect(() => {
     if (!enabled) return;
@@ -133,8 +134,8 @@ function useShippingQuote(items, country, enabled) {
     return () => {
       current = false;
     };
-  }, [country, key, enabled]);
-  return quote;
+  }, [country, key, enabled, attempt]);
+  return { ...quote, retry: () => setAttempt((n) => n + 1) };
 }
 
 function Spinner() {
@@ -446,7 +447,18 @@ export default function CheckoutForm({ demoMode = false, paymentsEnabled = false
                     {shipping.days && <span className="block text-xs text-stone-500">{shipping.days} days</span>}
                   </dt>
                   <dd className={`text-right font-medium ${shipping.state === 'error' ? 'text-red-600' : 'text-ink'}`}>
-                    {shipping.state === 'ready' ? money(shipping.charge) : shipping.state === 'error' ? shipping.error : 'Calculating…'}
+                    {shipping.state === 'ready' ? (
+                      money(shipping.charge)
+                    ) : shipping.state === 'error' ? (
+                      <>
+                        {shipping.error}{' '}
+                        <button type="button" onClick={shipping.retry} className="font-semibold text-ink underline">
+                          Try again
+                        </button>
+                      </>
+                    ) : (
+                      'Calculating…'
+                    )}
                   </dd>
                 </div>
               )}
