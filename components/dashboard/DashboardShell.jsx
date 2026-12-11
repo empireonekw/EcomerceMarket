@@ -9,6 +9,7 @@ import {
   ArrowUpRight,
   Banknote,
   Truck,
+  Newspaper,
   ShoppingBag,
   Bell,
   ChevronDown,
@@ -63,6 +64,7 @@ const AREAS = {
             ],
           },
           { href: '/admin/categories', label: 'Categories', icon: FolderTree, match: (p) => p.startsWith('/admin/categories') },
+          { href: '/admin/blog', label: 'Blog', icon: Newspaper, match: (p) => p.startsWith('/admin/blog') },
         ],
       },
       {
