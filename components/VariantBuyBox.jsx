@@ -11,7 +11,9 @@ import { formatPrice } from '@/lib/utils';
  * cart use that option and its price. The server checks the option and re-prices it at checkout.
  */
 export default function VariantBuyBox({ product, variants }) {
-  const [vid, setVid] = useState(variants[0].vid);
+  // Opens on the cheapest option: the price the shop and Google Shopping show for this product.
+  const cheapest = variants.reduce((a, b) => (b.price < a.price ? b : a));
+  const [vid, setVid] = useState(cheapest.vid);
   const variant = variants.find((v) => v.vid === vid) ?? variants[0];
   const choice = { ...product, price: variant.price, vid: variant.vid, variantName: variant.name };
 

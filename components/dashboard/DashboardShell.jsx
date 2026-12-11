@@ -9,6 +9,7 @@ import {
   ArrowUpRight,
   Banknote,
   Truck,
+  ShoppingBag,
   Bell,
   ChevronDown,
   FolderTree,
@@ -70,6 +71,7 @@ const AREAS = {
           { href: '/admin/orders', label: 'Orders & Sales', icon: Receipt, match: (p) => p.startsWith('/admin/orders') },
           { href: '/admin/payouts', label: 'Seller Payouts', icon: Banknote, match: (p) => p.startsWith('/admin/payouts') },
           { href: '/admin/dropshipping', label: 'Dropshipping', icon: Truck, match: (p) => p.startsWith('/admin/dropshipping') },
+          { href: '/admin/google-merchant', label: 'Google Merchant', icon: ShoppingBag, match: (p) => p.startsWith('/admin/google-merchant') },
         ],
       },
       {

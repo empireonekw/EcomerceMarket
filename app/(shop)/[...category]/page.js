@@ -5,6 +5,7 @@ import { ChevronRight } from 'lucide-react';
 import { CategoryColumn, CategoryDrawerButton } from '@/components/CategorySidebar';
 import SortMenu from '@/components/SortMenu';
 import Pagination from '@/components/Pagination';
+import TypeFilter from '@/components/TypeFilter';
 import ProductGrid from '@/components/ProductGrid';
 import { categoryHref, categoryNav } from '@/lib/category-tree';
 import { getCategories } from '@/lib/data/categories';
@@ -42,7 +43,7 @@ export async function generateMetadata({ params, searchParams }) {
     title,
     description,
     // Empty categories (no live listings yet) and sorted / tag-filtered views stay out of the index; links are still followed.
-    robots: !total || sp.sort || sp.tag ? { index: false, follow: true } : undefined,
+    robots: !total || sp.sort || sp.tag || sp.type ? { index: false, follow: true } : undefined,
     alternates: { canonical },
     openGraph: { type: 'website', title, description, url: canonical },
   };
@@ -73,7 +74,7 @@ export default async function CategoryPage({ params, searchParams }) {
   const nav = categoryNav(categories, category);
   const parent = category.parent ? byId.get(category.parent) : null;
 
-  const base = { tag: query.tag, sort: query.sort === 'newest' ? undefined : query.sort };
+  const base = { tag: query.tag, type: query.type, sort: query.sort === 'newest' ? undefined : query.sort };
   const href = (overrides) => {
     const qs = new URLSearchParams();
     for (const [k, v] of Object.entries({ ...base, ...overrides })) if (v) qs.set(k, v);
@@ -154,7 +155,8 @@ export default async function CategoryPage({ params, searchParams }) {
                 )}
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <TypeFilter current={query.type} href={(type) => href({ type, page: undefined })} />
               <CategoryDrawerButton nav={nav} />
               <SortMenu
                 current={query.sort}

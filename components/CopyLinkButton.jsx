@@ -3,16 +3,17 @@
 import { useState } from 'react';
 import { Check, Link2 } from 'lucide-react';
 
-export default function CopyLinkButton({ label = 'Copy receipt link' }) {
+/** Copies `url` (default: this page's address). */
+export default function CopyLinkButton({ label = 'Copy receipt link', url }) {
   const [copied, setCopied] = useState(false);
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(window.location.href);
+      await navigator.clipboard.writeText(url ?? window.location.href);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      window.prompt('Copy this link:', window.location.href);
+      window.prompt('Copy this link:', url ?? window.location.href);
     }
   }
 

@@ -4,6 +4,7 @@ import { ChevronRight } from 'lucide-react';
 import BackLink from '@/components/BackLink';
 import { CategoryColumn, CategoryDrawerButton } from '@/components/CategorySidebar';
 import SortMenu from '@/components/SortMenu';
+import TypeFilter from '@/components/TypeFilter';
 import ProductGrid from '@/components/ProductGrid';
 import Pagination from '@/components/Pagination';
 import { categoryHref, categoryNav } from '@/lib/category-tree';
@@ -30,7 +31,7 @@ export default async function ProductsPage({ searchParams }) {
   if (query.category) {
     const category = await findCategory(query.category);
     const qs = new URLSearchParams();
-    for (const [k, v] of Object.entries({ q: query.q, tag: query.tag, sort: query.sort === 'newest' ? undefined : query.sort })) if (v) qs.set(k, v);
+    for (const [k, v] of Object.entries({ q: query.q, tag: query.tag, type: query.type, sort: query.sort === 'newest' ? undefined : query.sort })) if (v) qs.set(k, v);
     const target = category ? categoryHref(category) : '/products';
     permanentRedirect(qs.size ? `${target}?${qs}` : target);
   }
@@ -38,7 +39,7 @@ export default async function ProductsPage({ searchParams }) {
   const [{ items, pagination }, categories] = await Promise.all([getProducts(query), getCategories()]);
 
   // Params carried across filter/sort/page links (page itself is reset on filter change).
-  const base = { q: query.q, tag: query.tag, sort: query.sort === 'newest' ? undefined : query.sort };
+  const base = { q: query.q, tag: query.tag, type: query.type, sort: query.sort === 'newest' ? undefined : query.sort };
   const href = (overrides) => {
     const qs = new URLSearchParams();
     for (const [k, v] of Object.entries({ ...base, ...overrides })) if (v) qs.set(k, v);
@@ -96,7 +97,8 @@ export default async function ProductsPage({ searchParams }) {
                 )}
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <TypeFilter current={query.type} href={(type) => href({ type, page: undefined })} />
               <CategoryDrawerButton nav={nav} />
               <SortMenu
                 current={query.sort}
