@@ -17,8 +17,8 @@ const cjImportJobSchema = new Schema(
     message: { type: String, default: '' },
     lastTitle: { type: String, default: '' },
     lastError: { type: String, default: '' },
-    points: { remaining: Number, total: Number }, // CJ's daily API points, last seen
-    owner: { type: String, default: '' }, // the worker running it: "host:pid"
+    points: { remaining: Number, total: Number, counted: Number, keys: Number }, // CJ's daily API points over the keys seen so far
+    owner: { type: String, default: '' }, // the run that has it: "host:pid:run"
     heartbeatAt: { type: Date, default: () => new Date(0) },
     startedAt: Date,
   },

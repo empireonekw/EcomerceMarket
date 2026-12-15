@@ -79,7 +79,10 @@ export default function CjImportPanel({ initial }) {
         <Stat label="CJ products in store" value={progress.products} />
         <Stat label="CJ categories copied" value={progress.categories} />
         <Stat label="Categories full" value={`${progress.full} of ${progress.categories}`} />
-        <Stat label="API points left today" value={points ? `${points.remaining?.toLocaleString('en-US')} of ${points.total?.toLocaleString('en-US')}` : '—'} />
+        <Stat
+          label={points?.keys > 1 ? `API points left today · ${points.counted} of ${points.keys} keys counted so far` : 'API points left today'}
+          value={points ? `${points.remaining?.toLocaleString('en-US')} of ${points.total?.toLocaleString('en-US')}` : '—'}
+        />
       </dl>
       {status.startedAt && (
         <p className="mt-4 text-xs text-stone-500">
